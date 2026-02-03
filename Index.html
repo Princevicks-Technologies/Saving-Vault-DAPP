@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Savings Vault DApp</title>
+
+
+<style>
+:root {
+  --chocolate: #3b2417;
+  --chocolate-dark: #2a180f;
+  --accent: #c9a46a;
+  --white: #ffffff;
+  --muted: #f5f5f5;
+  --vault-bg: #fff7f0;
+}
+
+
+* {
+  box-sizing: border-box;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+
+body {
+  margin: 0;
+  background: var(--muted);
+  color: var(--chocolate);
+}
+
+
+/* ===== Layout ===== */
+header {
+  background: var(--chocolate);
+  color: var(--white);
+  padding: 20px 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+
+header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+
+button {
+  background: var(--chocolate);
+  color: var(--white);
+  border: none;
+  padding: 10px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.3s ease;
+}
+
+
+button:hover {
+  background: var(--chocolate-dark);
+  transform: scale(1.05);
+}
+
+
+main {
+  max-width: 1200px;
+  margin: 40px auto;
+  padding: 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+
+/* ===== Cards ===== */
+.card {
+  background: var(--white);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+
+.card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 35px rgba(0,0,0,0.12);
+}
+
+
+.card h2 {
+  margin-top: 0;
+  margin-bottom: 16px;
+  color: var(--chocolate-dark);
+}
+
+
+/* ===== Forms ===== */
+.form-group {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+
+.form-group input {
+  flex: 1;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #ddd;
+}
+
+
+/* ===== Vault List ===== */
+.vault {
+  border: 1px solid #eee;
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  background: var(--vault-bg);
+  opacity: 0;
+  transform: translateY(20px);
+  animation: fadeIn 0.4s forwards;
+}
+
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+.vault strong {
+  color: var(--chocolate-dark);
+}
+
+
+.vault-actions button {
+  margin-left: 8px;
+}
+
+
+.status {
+  font-size: 0.9rem;
+  color: #555;
+  margin-top: 8px;
+}
+
+
+/* ===== Wallet Info ===== */
+#walletInfo {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--accent);
+  display: flex;
+  flex-direction: column;
+}
+
+
+.balance {
+  font-weight: bold;
+  color: var(--white);
+}
+</style>
+</head>
+
+
+<body>
+
+
+<header>
+  <div>
+    <h1>💼 Savings Vault</h1>
+    <div id="walletInfo">
+      Wallet: Not connected
+      <span class="balance">Balance: 0 ADA</span>
+    </div>
+  </div>
+  <button id="connectBtn">Connect Wallet</button>
+</header>
+
+
+<main>
+
+
+  <!-- CREATE VAULT -->
+  <div class="card">
+    <h2>Create New Vault</h2>
+
+
+    <div class="form-group">
+      <input id="targetInput" type="number" placeholder="Target Amount (ADA)" />
+      <input id="descriptionInput" type="text" placeholder="Vault Description" />
+      <button id="createVaultBtn">Create Vault</button>
+    </div>
+
+
+    <div class="status" id="createStatus"></div>
+  </div>
+
+
+  <!-- VAULTS -->
+  <div class="card">
+    <h2>Your Vaults</h2>
+    <button id="refreshVaultsBtn">Check your Vaults</button>
+    <div id="vaultList">No vaults loaded.</div>
+  </div>
+
+
+</main>
+
+
+<script type="module">
+import "./lucid.js";
+
+
+const connectBtn = document.getElementById("connectBtn");
+const createVaultBtn = document.getElementById("createVaultBtn");
+const vaultList = document.getElementById("vaultList");
+const createStatus = document.getElementById("createStatus");
+const walletInfo = document.getElementById("walletInfo");
+const refreshVaultsBtn = document.getElementById("refreshVaultsBtn");
+const balanceEl = walletInfo.querySelector(".balance");
+
+
+/* =========================
+   CONNECT WALLET
+========================= */
+connectBtn.onclick = async () => {
+  try {
+    connectBtn.disabled = true;
+    connectBtn.innerText = "Connecting...";
+
+
+    await window.init();
+    const addr = await window.getWalletAddress();
+    const bal = await window.getWalletBalance();
+
+
+    connectBtn.innerText = "Wallet Connected";
+    walletInfo.firstChild.nodeValue = `Wallet: ${addr}\n`;
+    balanceEl.innerText = `Balance: ${bal} ADA`;
+
+
+    await loadVaults();
+  } catch (err) {
+    console.error(err);
+    connectBtn.disabled = false;
+    connectBtn.innerText = "Connect Wallet";
+    alert(err.message || "Wallet connection failed");
+  }
+};
+
+
+/* =========================
+   CREATE VAULT
+========================= */
+createVaultBtn.onclick = async () => {
+  const target = document.getElementById("targetInput").value;
+  const description = document.getElementById("descriptionInput").value;
+
+
+  if (!target || !description) {
+    createStatus.innerText = "Please enter target and description.";
+    return;
+  }
+
+
+  createStatus.innerText = "Creating vault...";
+  await window.createVault(target, description); // pass description
+  createStatus.innerText = "Vault created successfully.";
+  document.getElementById("targetInput").value = "";
+  document.getElementById("descriptionInput").value = "";
+
+
+  await loadVaults();
+  await refreshWalletBalance();
+};
+
+
+/* =========================
+   REFRESH WALLET BALANCE
+========================= */
+async function refreshWalletBalance() {
+  const bal = await window.getWalletBalance();
+  balanceEl.innerText = `Balance: ${bal} ADA`;
+}
+
+
+/* =========================
+   LOAD VAULTS
+========================= */
+async function loadVaults() {
+  vaultList.innerHTML = "Loading vaults...";
+  const vaults = await window.fetchVaults();
+
+
+  if (vaults.length === 0) {
+    vaultList.innerHTML = "No vaults found.";
+    return;
+  }
+
+
+  vaultList.innerHTML = "";
+
+
+  vaults.forEach(({ utxo, datum }) => {
+    datum.vaults.forEach((v, index) => {
+      const div = document.createElement("div");
+      div.className = "vault";
+
+
+      div.innerHTML = `
+        <div>
+          <strong>Description:</strong> ${v.description || "No description"}<br/>
+          <strong>Target:</strong> ${Number(v.vTarget) / 1_000_000} ADA<br/>
+          <strong>Deposited:</strong> ${Number(v.vDeposited) / 1_000_000} ADA
+        </div>
+        <div class="vault-actions">
+          <button class="deposit">Deposit</button>
+          <button class="withdraw">Withdraw</button>
+        </div>
+      `;
+
+
+      div.querySelector(".deposit").onclick = async () => {
+        const amount = prompt("Deposit amount (ADA):");
+        if (!amount) return;
+        await window.depositToVault(utxo, index, amount);
+        await loadVaults();
+        await refreshWalletBalance();
+      };
+
+
+      div.querySelector(".withdraw").onclick = async () => {
+        await window.withdrawFromVault(utxo, index);
+        await loadVaults();
+        await refreshWalletBalance();
+      };
+
+
+      vaultList.appendChild(div);
+    });
+  });
+}
+
+
+/* =========================
+   REFRESH VAULTS BUTTON
+========================= */
+refreshVaultsBtn.onclick = async () => {
+  await loadVaults();
+};
+
+
+</script>
+
+
+
+
+</body>
+</html>
